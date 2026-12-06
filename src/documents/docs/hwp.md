@@ -495,3 +495,45 @@ picture), pyhwp's tab and text box fixtures, `basicsReport.hwp`, and the
 7 MB disaster-report HWPX (108 pages, 492 shapes, 110 tables). Pagination
 still differs from Hanword; the tests in `tests/hanword-parity.test.js`
 cover the new mappings with independently generated fixtures.
+
+## Editable-copy follow-up (December 2026)
+
+A converted file is meant to be an editable copy, but the editor opens a DOCX
+outside its editing subset as a read-only preview, and that preview leaves out
+what it could not read. The public corpus (hwplib, hwpxlib, pyhwp, hwp.js and
+the ksconv government samples, 130 unprotected files) was imported through the
+app in headless Chrome and every read-only opening traced to the converter
+output that caused it. `tests/hanword-editable.test.js` converts a document for
+each cause and opens the result with the editor's reader.
+
+- Hanword's "keep within the page area" setting (`flowWithText`) was written as
+  `layoutInCell` off. They are different settings: Hanword places an object in
+  a table cell against that cell either way. The editor takes `layoutInCell`
+  off only on an object text does not wrap around, so a wrapped object with the
+  setting off (two hwpxlib regression documents) opened the whole file
+  read-only, without the object. `layoutInCell` is now always on.
+- An aligned object's offset is measured from its aligned place: in from the
+  right or bottom edge, and from the centered position. Hancom's own PDF of an
+  object "5000 from the right, 6500 from the bottom" of the page area (an rhwp
+  regression sample) ends 5000 units before the right margin and 6500 above
+  the bottom one. Both readers kept the alignment and the offset, but the
+  writer took any offset as measured from the left or top edge, so such objects
+  landed at the opposite corner. DOCX has an alignment or an offset, never
+  both: the writer now computes the offset from the frame (paper, text area,
+  column or table cell) and the object's size. The three samples match the
+  reference within a pixel. A paragraph has no height to align against, so a
+  paragraph-relative object always takes its offset from the paragraph top.
+  `tests/hanword-placement.test.js` covers each frame.
+- Inside and outside alignment (the binding side and the outer side of a page)
+  has no editable form in the editor: a file using it opened as a read-only
+  preview (pyhwp `aligns.hwp`). It is written as left and right, top and
+  bottom — what it means on a right-hand page — with a conversion note.
+- The editor places an object in a table cell at a position only, with no
+  text wrapping around it. A wrapped object in a cell — in 480 sampled files
+  nearly always a picture alone in its cell — made the whole import a
+  read-only preview, usually without the object. In a cell that holds nothing
+  that flows, there is no text to wrap: the object keeps its exact place with
+  wrapping off, its position written as offsets from the cell (an alignment
+  becomes the offset it stands for). Beside text, a table or an object in
+  line, it joins the line instead so nothing is hidden under it, with a
+  conversion note. `noori.hwp` renders the same as before and is editable.
